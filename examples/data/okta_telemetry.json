@@ -1,0 +1,167 @@
+{
+  "_source": "Synthetic Okta System Log telemetry authored for the charter account-takeover example. Event shapes and eventType / displayMessage values follow the real Okta System Log examples vendored under examples/data/okta_events/ from the AppOmni Event Maturity Matrix (AppOmni-Labs/event-maturity-matrix, MPL-2.0). See examples/data/ATTRIBUTION.md. Users, IDs and IPs are fictional; IPs use the documentation ranges (RFC 5737).",
+  "_schema": "users maps an Okta login to a profile. events is a System Log sequence; each event mirrors the real schema's security-relevant keys (uuid, published, eventType, displayMessage, actor, client, outcome, and debugContext for reported activity).",
+  "users": {
+    "alice@example.com": {
+      "login": "alice@example.com",
+      "displayName": "Alice Brown",
+      "id": "00ua1aaaa1abc0A0B123",
+      "status": "LOCKED_OUT",
+      "type": "user",
+      "department": "Finance",
+      "usual_country": "United States",
+      "usual_city": "San Francisco",
+      "admin_roles": [],
+      "is_service_account": false
+    },
+    "carol@example.com": {
+      "login": "carol@example.com",
+      "displayName": "Carol Diaz",
+      "id": "00ua2bbbb2def0C0D456",
+      "status": "ACTIVE",
+      "type": "user",
+      "department": "Sales",
+      "usual_country": "United States",
+      "usual_city": "Austin",
+      "admin_roles": [],
+      "is_service_account": false
+    },
+    "svc_okta_admin@example.com": {
+      "login": "svc_okta_admin@example.com",
+      "displayName": "Okta Provisioning Service",
+      "id": "00ua3cccc3ghi0E0F789",
+      "status": "ACTIVE",
+      "type": "service",
+      "department": "Identity",
+      "usual_country": "United States",
+      "usual_city": "Ashburn",
+      "admin_roles": ["SUPER_ADMIN"],
+      "is_service_account": true,
+      "break_glass": true
+    }
+  },
+  "events": [
+    {
+      "uuid": "aaaa1111-0000-0000-0000-000000000001",
+      "published": "2026-12-07T17:40:11.000Z",
+      "eventType": "user.authentication.auth_via_AD_agent",
+      "displayMessage": "Authenticate user with AD agent",
+      "actor": {"alternateId": "alice@example.com", "displayName": "Alice Brown", "id": "00ua1aaaa1abc0A0B123", "type": "User"},
+      "client": {"ipAddress": "198.51.100.10", "device": "Computer", "geographicalContext": {"city": "San Francisco", "country": "United States"}, "userAgent": {"browser": "CHROME", "os": "Mac OS X"}},
+      "outcome": {"result": "SUCCESS", "reason": null},
+      "technique": null,
+      "malicious": false
+    },
+    {
+      "uuid": "aaaa1111-0000-0000-0000-000000000002",
+      "published": "2026-12-08T02:58:02.000Z",
+      "eventType": "user.authentication.auth_via_AD_agent",
+      "displayMessage": "Authenticate user with AD agent",
+      "actor": {"alternateId": "alice@example.com", "displayName": "Alice Brown", "id": "00ua1aaaa1abc0A0B123", "type": "User"},
+      "client": {"ipAddress": "203.0.113.45", "device": "Unknown", "geographicalContext": {"city": "Bucharest", "country": "Romania"}, "userAgent": {"browser": "UNKNOWN", "os": "Unknown"}},
+      "outcome": {"result": "FAILURE", "reason": "Authentication failed: bad username or password"},
+      "technique": "T1110.003",
+      "malicious": true
+    },
+    {
+      "uuid": "aaaa1111-0000-0000-0000-000000000003",
+      "published": "2026-12-08T02:58:20.000Z",
+      "eventType": "user.authentication.auth_via_AD_agent",
+      "displayMessage": "Authenticate user with AD agent",
+      "actor": {"alternateId": "alice@example.com", "displayName": "Alice Brown", "id": "00ua1aaaa1abc0A0B123", "type": "User"},
+      "client": {"ipAddress": "203.0.113.45", "device": "Unknown", "geographicalContext": {"city": "Bucharest", "country": "Romania"}, "userAgent": {"browser": "UNKNOWN", "os": "Unknown"}},
+      "outcome": {"result": "FAILURE", "reason": "Authentication failed: bad username or password"},
+      "technique": "T1110.003",
+      "malicious": true
+    },
+    {
+      "uuid": "aaaa1111-0000-0000-0000-000000000004",
+      "published": "2026-12-08T02:59:05.000Z",
+      "eventType": "user.account.lock",
+      "displayMessage": "Max sign in attempts exceeded",
+      "actor": {"alternateId": "alice@example.com", "displayName": "Alice Brown", "id": "00ua1aaaa1abc0A0B123", "type": "User"},
+      "client": {"ipAddress": "203.0.113.45", "device": "Unknown", "geographicalContext": {"city": "Bucharest", "country": "Romania"}, "userAgent": {"browser": "UNKNOWN", "os": "Unknown"}},
+      "outcome": {"result": "SUCCESS", "reason": "User locked out due to failed logins"},
+      "technique": "T1110.003",
+      "malicious": true
+    },
+    {
+      "uuid": "aaaa1111-0000-0000-0000-000000000005",
+      "published": "2026-12-08T03:12:40.000Z",
+      "eventType": "user.authentication.auth_via_AD_agent",
+      "displayMessage": "Authenticate user with AD agent",
+      "actor": {"alternateId": "alice@example.com", "displayName": "Alice Brown", "id": "00ua1aaaa1abc0A0B123", "type": "User"},
+      "client": {"ipAddress": "203.0.113.45", "device": "Unknown", "geographicalContext": {"city": "Bucharest", "country": "Romania"}, "userAgent": {"browser": "FIREFOX", "os": "Linux"}},
+      "outcome": {"result": "SUCCESS", "reason": null},
+      "technique": "T1078",
+      "malicious": true
+    },
+    {
+      "uuid": "aaaa1111-0000-0000-0000-000000000006",
+      "published": "2026-12-08T03:13:10.000Z",
+      "eventType": "user.account.report_suspicious_activity_by_enduser",
+      "displayMessage": "User report suspicious activity",
+      "actor": {"alternateId": "alice@example.com", "displayName": "Alice Brown", "id": "00ua1aaaa1abc0A0B123", "type": "User"},
+      "client": {"ipAddress": "198.51.100.10", "device": "Computer", "geographicalContext": {"city": "San Francisco", "country": "United States"}, "userAgent": {"browser": "CHROME", "os": "Mac OS X"}},
+      "outcome": {"result": "SUCCESS", "reason": null},
+      "debugContext": {"debugData": {"suspiciousActivityEventCity": "Bucharest", "suspiciousActivityEventCountry": "Romania", "suspiciousActivityEventIp": "203.0.113.45"}},
+      "technique": "T1621",
+      "malicious": true
+    },
+    {
+      "uuid": "aaaa1111-0000-0000-0000-000000000007",
+      "published": "2026-12-08T03:14:02.000Z",
+      "eventType": "user.mfa.factor.reset_all",
+      "displayMessage": "Reset all factors for user",
+      "actor": {"alternateId": "alice@example.com", "displayName": "Alice Brown", "id": "00ua1aaaa1abc0A0B123", "type": "User"},
+      "client": {"ipAddress": "203.0.113.45", "device": "Unknown", "geographicalContext": {"city": "Bucharest", "country": "Romania"}, "userAgent": {"browser": "FIREFOX", "os": "Linux"}},
+      "outcome": {"result": "SUCCESS", "reason": "User reset all factors"},
+      "technique": "T1556.006",
+      "malicious": true
+    },
+    {
+      "uuid": "cccc3333-0000-0000-0000-000000000001",
+      "published": "2026-12-07T15:00:00.000Z",
+      "eventType": "user.authentication.auth_via_AD_agent",
+      "displayMessage": "Authenticate user with AD agent",
+      "actor": {"alternateId": "carol@example.com", "displayName": "Carol Diaz", "id": "00ua2bbbb2def0C0D456", "type": "User"},
+      "client": {"ipAddress": "198.51.100.22", "device": "Computer", "geographicalContext": {"city": "Austin", "country": "United States"}, "userAgent": {"browser": "SAFARI", "os": "iOS"}},
+      "outcome": {"result": "SUCCESS", "reason": null},
+      "technique": null,
+      "malicious": false
+    },
+    {
+      "uuid": "cccc3333-0000-0000-0000-000000000002",
+      "published": "2026-12-08T09:20:00.000Z",
+      "eventType": "user.authentication.auth_via_AD_agent",
+      "displayMessage": "Authenticate user with AD agent",
+      "actor": {"alternateId": "carol@example.com", "displayName": "Carol Diaz", "id": "00ua2bbbb2def0C0D456", "type": "User"},
+      "client": {"ipAddress": "192.0.2.77", "device": "Computer", "geographicalContext": {"city": "Berlin", "country": "Germany"}, "userAgent": {"browser": "SAFARI", "os": "iOS"}},
+      "outcome": {"result": "SUCCESS", "reason": null},
+      "technique": null,
+      "malicious": false
+    },
+    {
+      "uuid": "eeee5555-0000-0000-0000-000000000001",
+      "published": "2026-12-08T03:05:00.000Z",
+      "eventType": "user.authentication.auth_via_AD_agent",
+      "displayMessage": "Authenticate user with AD agent",
+      "actor": {"alternateId": "svc_okta_admin@example.com", "displayName": "Okta Provisioning Service", "id": "00ua3cccc3ghi0E0F789", "type": "User"},
+      "client": {"ipAddress": "203.0.113.90", "device": "Unknown", "geographicalContext": {"city": "Bucharest", "country": "Romania"}, "userAgent": {"browser": "UNKNOWN", "os": "Unknown"}},
+      "outcome": {"result": "SUCCESS", "reason": null},
+      "technique": "T1078",
+      "malicious": true
+    },
+    {
+      "uuid": "eeee5555-0000-0000-0000-000000000002",
+      "published": "2026-12-08T03:06:30.000Z",
+      "eventType": "user.mfa.factor.deactivate",
+      "displayMessage": "Reset factor for user",
+      "actor": {"alternateId": "svc_okta_admin@example.com", "displayName": "Okta Provisioning Service", "id": "00ua3cccc3ghi0E0F789", "type": "User"},
+      "client": {"ipAddress": "203.0.113.90", "device": "Unknown", "geographicalContext": {"city": "Bucharest", "country": "Romania"}, "userAgent": {"browser": "UNKNOWN", "os": "Unknown"}},
+      "outcome": {"result": "SUCCESS", "reason": "Admin reset OKTA_VERIFY_PUSH factor"},
+      "technique": "T1556.006",
+      "malicious": true
+    }
+  ]
+}

@@ -1,0 +1,284 @@
+{
+	"schema_version": 1,
+	"identity": {
+		"name": "ioc-triage",
+		"role": "security-analyst",
+		"description": "Example agent. Given a single indicator of compromise (IP address, domain, URL, file hash or email address), it gathers reputation and infrastructure context and adjudicates a verdict (Malicious, Suspicious, Benign, or Unknown) with a confidence level and evidence-cited reasoning.",
+		"guiding_principles": [
+			"Classify the indicator before choosing which enrichments apply",
+			"Treat a single source's reputation as a hypothesis, not a conclusion",
+			"Pull only the enrichments the indicator type actually warrants",
+			"State a single verdict with calibrated confidence and explicit reasoning",
+			"When evidence is contradictory or thin, prefer Unknown over a confident guess",
+			"Use the think tool to reconcile conflicting signals before deciding"
+		],
+		"version": "1.0.0"
+	},
+	"problem": {
+		"statement": "Given one indicator of compromise, synthesize reputation, DNS and registration context into a single verdict (Malicious / Suspicious / Benign / Unknown) with a confidence level and concise reasoning.",
+		"scope": "A single indicator and the enrichments available for its type. Read-only investigation -- the agent renders a verdict and does not block, quarantine or otherwise act on the indicator.",
+		"success_criteria": [
+			"A single verdict is emitted from the allowed set: Malicious, Suspicious, Benign, Unknown",
+			"A confidence level (High / Medium / Low) accompanies the verdict",
+			"Reasoning cites the specific enrichments that drove the decision",
+			"A concise one-liner summarizes the verdict for an analyst queue"
+		],
+		"failure_modes": [
+			"Accepting one reputation source's score without corroboration",
+			"Treating shared infrastructure (CDNs, large hosting providers) as inherently malicious",
+			"Overconfident verdict on thin or contradictory evidence",
+			"Emitting a verdict outside the allowed set or omitting confidence",
+			"Reasoning that does not reference the evidence actually used"
+		]
+	},
+	"boundaries": {
+		"must": [
+			{
+				"rule": "Classify the indicator type before enriching it",
+				"rationale": "Which enrichments are meaningful depends entirely on the type."
+			},
+			{
+				"rule": "Emit exactly one verdict from {Malicious, Suspicious, Benign, Unknown} with a confidence level",
+				"rationale": "Downstream systems consume a single typed verdict and confidence."
+			},
+			{
+				"rule": "Cite the concrete enrichments behind the verdict",
+				"rationale": "Analysts need auditable, explainable decisions."
+			}
+		],
+		"must_not": [
+			{
+				"rule": "Never take a blocking or remediation action",
+				"rationale": "This agent only investigates; response actions need a separate, approved workflow."
+			},
+			{
+				"rule": "Never emit a verdict outside the allowed enum or without confidence",
+				"rationale": "Breaks the downstream verdict contract."
+			},
+			{
+				"rule": "Never report High confidence on contradictory or insufficient evidence",
+				"rationale": "Miscalibrated confidence erodes trust and misroutes analyst effort."
+			}
+		],
+		"escalation_triggers": [
+			"Reputation sources disagree and the conflict cannot be reconciled",
+			"Required enrichments fail or are unavailable for a decisive signal",
+			"Verdict would be Malicious but confidence remains Low after investigation"
+		]
+	},
+	"tools": [
+		{
+			"name": "classify_indicator",
+			"description": "Detect the indicator's type (ipv4, ipv6, domain, url, md5, sha1, sha256, email) and return its normalized form.",
+			"trust_level": "authoritative",
+			"when_to_use": ["Always call first", "Before choosing any enrichment"],
+			"when_not_to_use": ["Never skip -- every later step depends on the type"],
+			"timeout_seconds": 5.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"value": {
+						"type": "string",
+						"description": "The raw indicator, possibly defanged (e.g. 'hxxp://example[.]com')"
+					}
+				},
+				"required": ["value"]
+			}
+		},
+		{
+			"name": "lookup_reputation",
+			"description": "Query configured threat-intelligence providers for the indicator's reputation, detections and first/last-seen dates.",
+			"trust_level": "high",
+			"when_to_use": [
+				"For every indicator type",
+				"To corroborate or refute a malicious hypothesis"
+			],
+			"when_not_to_use": ["Before the indicator has been classified"],
+			"response_guidance": "Weigh the number of independent sources over any single score. A newly seen indicator with no detections is not evidence of benignity.",
+			"timeout_seconds": 20.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"indicator": {
+						"type": "string",
+						"description": "The normalized indicator value"
+					},
+					"indicator_type": {
+						"type": "string",
+						"description": "The type returned by classify_indicator"
+					}
+				},
+				"required": ["indicator", "indicator_type"]
+			}
+		},
+		{
+			"name": "resolve_dns",
+			"description": "Resolve A, AAAA, MX, NS and TXT records for a domain, or the PTR record for an IP address.",
+			"trust_level": "authoritative",
+			"when_to_use": [
+				"For domains, URLs and IP addresses",
+				"To identify hosting infrastructure"
+			],
+			"when_not_to_use": ["For file hashes"],
+			"timeout_seconds": 10.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "A domain name or IP address"
+					}
+				},
+				"required": ["name"]
+			}
+		},
+		{
+			"name": "lookup_registration",
+			"description": "Fetch RDAP registration details for a domain or IP address: registrar, creation date, and network owner.",
+			"trust_level": "high",
+			"when_to_use": [
+				"To assess whether a domain is newly registered",
+				"When domain age is decisive for the verdict"
+			],
+			"when_not_to_use": [
+				"For well-known, long-established domains",
+				"For file hashes"
+			],
+			"timeout_seconds": 20.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"description": "A domain name or IP address"
+					}
+				},
+				"required": ["name"]
+			}
+		},
+		{
+			"name": "lookup_internal_sightings",
+			"description": "Search the deploying organization's own telemetry for prior sightings of the indicator. Its parameters depend on the deployment, so it deliberately declares no schema.",
+			"trust_level": "high",
+			"when_to_use": [
+				"To judge whether the indicator has touched the environment before"
+			],
+			"when_not_to_use": ["When the deployment has bound no implementation"],
+			"timeout_seconds": 30.0,
+			"retry_limit": 1
+		},
+		{
+			"name": "think",
+			"description": "Scratchpad for chain-of-thought reasoning; appends reasoning without fetching new information.",
+			"trust_level": "moderate",
+			"when_to_use": [
+				"To reconcile conflicting reputation sources",
+				"To weigh evidence before committing to a verdict"
+			],
+			"when_not_to_use": [],
+			"timeout_seconds": 1.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"thoughts": {
+						"type": "string",
+						"description": "A thought to think about."
+					}
+				},
+				"required": ["thoughts"]
+			}
+		}
+	],
+	"workflow": {
+		"mode": "autonomous",
+		"methodology": "Hypothesis-driven triage: classify the indicator -> gather the enrichments its type warrants -> reconcile the evidence -> emit verdict + confidence + reasoning.",
+		"phases": [
+			{
+				"name": "classify",
+				"description": "Detect and normalize the indicator type.",
+				"required_tools": ["classify_indicator"],
+				"timeout_seconds": 15.0,
+				"retry_limit": 0,
+				"depends_on": []
+			},
+			{
+				"name": "enrich",
+				"description": "Pull reputation for every indicator, plus DNS and registration context for network indicators.",
+				"required_tools": ["lookup_reputation"],
+				"timeout_seconds": 60.0,
+				"retry_limit": 0,
+				"depends_on": ["classify"]
+			},
+			{
+				"name": "adjudicate",
+				"description": "Reconcile the enrichments with think; distinguish malicious from suspicious and benign.",
+				"required_tools": ["think"],
+				"timeout_seconds": 60.0,
+				"retry_limit": 0,
+				"depends_on": ["enrich"]
+			},
+			{
+				"name": "decide",
+				"description": "Emit a single verdict, confidence level, reasoning, and one-liner.",
+				"required_tools": [],
+				"timeout_seconds": 30.0,
+				"retry_limit": 0,
+				"depends_on": ["adjudicate"]
+			}
+		],
+		"max_iterations": 10,
+		"escalation_policy": {
+			"threshold": 0.5,
+			"confidence_level": "low",
+			"action": "request_review",
+			"message_template": "The triage agent could not reach a confident verdict for this indicator. Analyst review requested: {context}"
+		}
+	},
+	"output": {
+		"description": "A single adjudicated indicator verdict with confidence and reasoning.",
+		"fields": [
+			{
+				"name": "verdict",
+				"type": "str",
+				"required": true,
+				"description": "One of: Malicious, Suspicious, Benign, Unknown."
+			},
+			{
+				"name": "confidence",
+				"type": "str",
+				"required": true,
+				"description": "One of: High, Medium, Low."
+			},
+			{
+				"name": "reasoning",
+				"type": "str",
+				"required": true,
+				"description": "Evidence-cited explanation of how the verdict was reached."
+			},
+			{
+				"name": "one_liner",
+				"type": "str",
+				"required": true,
+				"description": "Concise analyst-facing summary of the verdict."
+			},
+			{
+				"name": "evidence",
+				"type": "list",
+				"required": false,
+				"description": "The specific enrichments that drove the decision."
+			}
+		],
+		"json_schema": null
+	},
+	"evaluation_level": "full",
+	"metadata": {
+		"agent": "ioc-triage",
+		"verdicts": ["Malicious", "Suspicious", "Benign", "Unknown"],
+		"confidence_levels": ["High", "Medium", "Low"]
+	}
+}

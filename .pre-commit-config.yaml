@@ -1,0 +1,41 @@
+# Pre-commit hooks. Install once with `uv run pre-commit install`.
+#
+# The secret scan comes first: credentials are read from the environment and
+# never belong in the repo, and anything that lands in a commit stays in
+# `git log` even after a later fix.
+repos:
+  # Scan staged changes for hardcoded secrets. The upstream entry passes
+  # --redact, so a detected secret is not echoed.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: "v6.0.0"
+    hooks:
+      # Credential-specific checks, complementing gitleaks.
+      - id: detect-private-key
+      - id: detect-aws-credentials
+        # Do not fail when the machine has no ~/.aws/credentials (e.g. in CI).
+        args: [--allow-missing-credentials]
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+
+      # General hygiene.
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+      - id: check-json
+      - id: check-toml
+      - id: check-yaml
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: "v0.14.14"
+    hooks:
+      - id: ruff-check
+        args: [--exit-non-zero-on-fix, --config=pyproject.toml]
+      - id: ruff-format
+        args: [--config=pyproject.toml]

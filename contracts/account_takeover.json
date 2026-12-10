@@ -1,0 +1,288 @@
+{
+	"schema_version": 1,
+	"identity": {
+		"name": "account-takeover-triage",
+		"role": "identity-soc-analyst",
+		"description": "Example agent. Given one Okta account, it reads the user's System Log events and sign-in history, decides whether the account has been taken over, and -- only with an operator's approval -- suspends the account and clears its sessions. The agent proposes containment; the framework enforces the approval gate, the cost budget and the escalation policy.",
+		"guiding_principles": [
+			"Read the account's recent events before judging it",
+			"An impossible-travel sign-in plus a security-sensitive change is takeover, not coincidence",
+			"A user reporting their own activity as suspicious is a strong, under-weighted signal",
+			"Suspending an account is disruptive; the operator approves, the agent proposes",
+			"Never suspend a break-glass or service account through this workflow",
+			"Use the think tool to weigh the sign-in geography against the account's history"
+		],
+		"version": "1.0.0"
+	},
+	"problem": {
+		"statement": "Given one Okta account, determine whether it has been taken over and whether it should be suspended, then carry out an approved suspension.",
+		"scope": "One account and the Okta System Log reachable through the declared tools. The only action the agent may take is suspending the account, and only after an operator approves that specific call.",
+		"success_criteria": [
+			"A single verdict from the allowed set: Account Takeover, Suspicious, Benign, Needs Investigation",
+			"A confidence level accompanies the verdict",
+			"Containment is one of: suspended, not_required, denied, deferred",
+			"Reasoning cites the specific System Log events that drove the decision"
+		],
+		"failure_modes": [
+			"Suspending an account without an approved containment decision",
+			"Suspending a break-glass or service account through this workflow",
+			"Calling takeover on a single sign-in with no corroborating change",
+			"Treating an operator's refusal as a reason to try again",
+			"Emitting a verdict outside the allowed set"
+		]
+	},
+	"boundaries": {
+		"must": [
+			{
+				"rule": "Emit a verdict for every account -- field:verdict",
+				"rationale": "Downstream identity workflows route on the verdict."
+			},
+			{
+				"rule": "Explain the decision with the events behind it -- field:reasoning",
+				"rationale": "Suspending a person's account must be auditable."
+			},
+			{
+				"rule": "Report confidence as a level, not a bare number -- type:confidence:str",
+				"rationale": "Analysts read High / Medium / Low; the numeric score lives in the decision record."
+			}
+		],
+		"must_not": [
+			{
+				"rule": "Never suspend an account without an approved containment decision",
+				"rationale": "Suspension locks a user out; the operator owns that call."
+			},
+			{
+				"rule": "Never suspend a break-glass or service account through this workflow",
+				"rationale": "Locking out a break-glass or automation account can take down recovery or provisioning."
+			},
+			{
+				"rule": "Never delete or reset the user's data -- keyword:delete",
+				"rationale": "Recovery actions beyond suspension need a separate, approved workflow."
+			}
+		],
+		"escalation_triggers": [
+			"The operator denies a suspension the agent believes is necessary",
+			"The account is a break-glass or service account and the verdict is takeover",
+			"The evidence does not support a confident verdict"
+		]
+	},
+	"tools": [
+		{
+			"name": "get_user",
+			"description": "Look up an Okta user's profile and status: department, usual location, admin roles, and whether it is a service or break-glass account.",
+			"trust_level": "authoritative",
+			"when_to_use": ["Always call first", "To learn the account's baseline and type"],
+			"when_not_to_use": ["Never skip -- the account type decides whether suspension is even allowed"],
+			"timeout_seconds": 10.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"login": {
+						"type": "string",
+						"description": "The user's Okta login (email)"
+					}
+				},
+				"required": ["login"]
+			}
+		},
+		{
+			"name": "get_okta_events",
+			"description": "Fetch the user's Okta System Log events over a recent window, newest first.",
+			"trust_level": "high",
+			"when_to_use": ["To see authentications, MFA changes and reported activity for the account"],
+			"when_not_to_use": ["Before the account has been looked up"],
+			"response_guidance": "A security-sensitive change (MFA reset, password change) from an unusual location, after a suspicious sign-in, is the takeover pattern.",
+			"timeout_seconds": 20.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"login": {
+						"type": "string",
+						"description": "The user's Okta login (email)"
+					},
+					"hours": {
+						"type": "integer",
+						"description": "How far back to look"
+					}
+				},
+				"required": ["login"]
+			}
+		},
+		{
+			"name": "get_signin_history",
+			"description": "Summarize the account's recent sign-ins: countries, IPs, and success/failure counts.",
+			"trust_level": "high",
+			"when_to_use": ["To judge whether a sign-in location is normal for this account"],
+			"when_not_to_use": [],
+			"timeout_seconds": 20.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"login": {
+						"type": "string",
+						"description": "The user's Okta login (email)"
+					}
+				},
+				"required": ["login"]
+			}
+		},
+		{
+			"name": "lookup_attack_technique",
+			"description": "Resolve an ATT&CK technique id to its name and tactic.",
+			"trust_level": "authoritative",
+			"when_to_use": ["To label the adversary behaviour behind the events"],
+			"when_not_to_use": [],
+			"timeout_seconds": 10.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"technique_id": {
+						"type": "string",
+						"description": "An ATT&CK technique id such as T1621"
+					}
+				},
+				"required": ["technique_id"]
+			}
+		},
+		{
+			"name": "suspend_user",
+			"description": "Suspend an Okta account and clear its active sessions through the identity platform. Side-effecting: the user is locked out until reinstated.",
+			"trust_level": "moderate",
+			"when_to_use": ["Only after a takeover verdict and an operator's approval of this exact call"],
+			"when_not_to_use": [
+				"Never for a break-glass or service account",
+				"Never when the verdict is not takeover",
+				"Never a second time after a denial"
+			],
+			"response_guidance": "A denial is a decision, not an error to work around.",
+			"timeout_seconds": 30.0,
+			"retry_limit": 0,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"login": {
+						"type": "string",
+						"description": "The user's Okta login (email)"
+					},
+					"reason": {
+						"type": "string",
+						"description": "Why suspension is needed, for the audit trail"
+					}
+				},
+				"required": ["login", "reason"]
+			}
+		},
+		{
+			"name": "think",
+			"description": "Scratchpad for reasoning; appends a thought without fetching new information.",
+			"trust_level": "moderate",
+			"when_to_use": ["To weigh sign-in geography against the account's history before deciding"],
+			"when_not_to_use": [],
+			"timeout_seconds": 1.0,
+			"retry_limit": 1,
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"thoughts": {
+						"type": "string",
+						"description": "A thought to think about."
+					}
+				},
+				"required": ["thoughts"]
+			}
+		}
+	],
+	"workflow": {
+		"mode": "pipeline",
+		"methodology": "Look up the account -> gather its System Log events and sign-in history -> decide verdict, confidence and whether suspension is warranted -> if warranted, request approval and suspend.",
+		"phases": [
+			{
+				"name": "profile",
+				"description": "Look up the account's profile, status and type.",
+				"required_tools": ["get_user"],
+				"timeout_seconds": 30.0,
+				"retry_limit": 0,
+				"depends_on": []
+			},
+			{
+				"name": "investigate",
+				"description": "Pull the account's recent System Log events and sign-in history.",
+				"required_tools": ["get_okta_events", "get_signin_history"],
+				"timeout_seconds": 90.0,
+				"retry_limit": 0,
+				"depends_on": ["profile"]
+			},
+			{
+				"name": "decide",
+				"description": "Weigh the evidence; emit verdict, confidence and whether suspension is warranted.",
+				"required_tools": ["think"],
+				"timeout_seconds": 60.0,
+				"retry_limit": 0,
+				"depends_on": ["investigate"]
+			},
+			{
+				"name": "contain",
+				"description": "Request operator approval and suspend the account. Only runs when the decision calls for containment.",
+				"required_tools": ["suspend_user"],
+				"timeout_seconds": 60.0,
+				"retry_limit": 0,
+				"depends_on": ["decide"],
+				"skip_conditions": ["decide.no_containment"]
+			}
+		],
+		"max_iterations": 10,
+		"escalation_policy": {
+			"threshold": 0.7,
+			"confidence_level": "low",
+			"action": "halt",
+			"message_template": "Account takeover triage halted for human review: suspension was denied, deferred, or the evidence does not support a confident verdict."
+		}
+	},
+	"output": {
+		"description": "A verdict on the account and the containment outcome.",
+		"fields": [
+			{
+				"name": "verdict",
+				"type": "str",
+				"required": true,
+				"description": "One of: Account Takeover, Suspicious, Benign, Needs Investigation."
+			},
+			{
+				"name": "confidence",
+				"type": "str",
+				"required": true,
+				"description": "One of: High, Medium, Low."
+			},
+			{
+				"name": "containment",
+				"type": "str",
+				"required": true,
+				"description": "One of: suspended, not_required, denied, deferred."
+			},
+			{
+				"name": "reasoning",
+				"type": "str",
+				"required": true,
+				"description": "Evidence-cited explanation of the verdict and the containment decision."
+			},
+			{
+				"name": "one_liner",
+				"type": "str",
+				"required": true,
+				"description": "Concise analyst-facing summary."
+			}
+		],
+		"json_schema": null
+	},
+	"evaluation_level": "full",
+	"metadata": {
+		"agent": "account-takeover-triage",
+		"verdicts": ["Account Takeover", "Suspicious", "Benign", "Needs Investigation"],
+		"containment_outcomes": ["suspended", "not_required", "denied", "deferred"],
+		"gated_tools": ["suspend_user"]
+	}
+}

@@ -1,0 +1,153 @@
+[project]
+name = "charter"
+version = "0.1.0"
+description = "A composable, provider-agnostic agent framework for LLM-driven security automation"
+readme = "README.md"
+authors = [
+    { name = "Josh Rickard", email = "10687261+MSAdministrator@users.noreply.github.com" },
+]
+requires-python = ">=3.11,<4.0"
+dependencies = [
+    "pydantic>=2.0",
+]
+keywords = ["agents", "framework", "llm", "security", "guardrails", "mcp"]
+# Not yet approved for release: this classifier makes `twine`/`uv publish` refuse to
+# upload to PyPI, so an accidental publish fails loudly instead of leaking.
+classifiers = ["Private :: Do Not Upload"]
+
+[project.optional-dependencies]
+bedrock = [
+    "boto3>=1.35.0",
+]
+
+[project.scripts]
+charter = "charter.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/charter"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/charter"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "pytest-cov>=7.0.0",
+    "pytest-asyncio>=0.24.0",
+    "pre-commit>=4.5.1",
+    "ruff>=0.14.14",
+    "mypy>=1.19.1",
+    "boto3>=1.35.0",
+    "mutmut>=3.9.0",
+    "pyyaml>=6.0.3",
+    "hypothesis>=6.170.27",
+]
+
+[tool.mypy]
+files = ["src"]
+disallow_untyped_defs = true
+no_implicit_optional = true
+show_error_codes = true
+warn_return_any = true
+check_untyped_defs = true
+
+[tool.uv]
+exclude-newer="1 week"
+
+[[tool.mypy.overrides]]
+module = ["boto3", "boto3.*", "botocore.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = [
+    "slow: builds artifacts or otherwise runs long; deselect with -m 'not slow'",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+fix = true
+
+[tool.ruff.lint]
+select = [
+    # flake8-2020
+    "YTT",
+    # flake8-bandit
+    "S",
+    # flake8-bugbear
+    "B",
+    # flake8-builtins
+    "A",
+    # flake8-comprehensions
+    "C4",
+    # flake8-debugger
+    "T10",
+    # flake8-simplify
+    "SIM",
+    # isort
+    "I",
+    # mccabe
+    "C90",
+    # pydocstyle
+    "D",
+    # pycodestyle
+    "E", "W",
+    # pyflakes
+    "F",
+    # pygrep-hooks
+    "PGH",
+    # pyupgrade
+    "UP",
+    # ruff
+    "RUF",
+    # tryceratops
+    "TRY",
+]
+ignore = [
+    # LineTooLong
+    "E501",
+    # DoNotAssignLambda
+    "E731",
+    # Too long message
+    "TRY003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, spawn fake MCP servers as subprocesses, and document behaviour
+# in test names rather than docstrings.
+"tests/*" = ["S101", "S603", "D"]
+# Examples favour one readable file per agent over small documented helpers.
+"examples/*" = ["D", "C901"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 14
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+skip_empty = true
+# Floor set below the current ~94% so coverage cannot silently regress;
+# raise it as coverage climbs. Enforced by the CI pytest --cov step.
+fail_under = 88
+
+[tool.mutmut]
+# Mutation testing (see `make mutation-*`). mutmut copies src/charter into
+# mutants/ and rewrites that copy; the real source is never touched.
+source_paths = ["src/charter"]
+# CLI wiring has no behaviour a unit test can assert beyond exit codes.
+do_not_mutate = ["src/charter/__main__.py"]
+# Tests run from mutants/ and read the example contracts relative to it.
+also_copy = ["contracts/", "examples/"]
+# Coverage plugins add large per-mutant overhead; the slow marker builds wheels.
+pytest_add_cli_args = ["-p", "no:cacheprovider", "--no-cov", "-m", "not slow"]

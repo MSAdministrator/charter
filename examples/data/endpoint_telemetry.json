@@ -1,0 +1,182 @@
+{
+  "_source": "Synthetic Windows telemetry authored for the charter examples. Command lines are taken from Atomic Red Team (redcanaryco/atomic-red-team, MIT) and the Caldera stockpile (mitre/stockpile, Apache-2.0); event shapes follow Windows Security / Sysmon process_creation and directory-service-access events. See examples/data/ATTRIBUTION.md. Hostnames, users and IPs are fictional; IPs use the documentation ranges (RFC 5737).",
+  "_schema": "Each event has id, time (UTC), host, user, logsource {category|service, product}, technique (ATT&CK id or null), malicious (bool), source_ref, and fields (the raw log fields a detection matches).",
+  "events": [
+    {
+      "id": "EP-0001",
+      "time": "2026-12-08T03:09:02Z",
+      "host": "WS-0421",
+      "user": "CORP\\jdoe",
+      "logsource": {"service": "security", "product": "windows"},
+      "technique": "T1110.003",
+      "malicious": true,
+      "source_ref": "Windows Security 4625 (failed logon)",
+      "fields": {"EventID": 4625, "TargetUserName": "jdoe", "LogonType": 3, "IpAddress": "198.51.100.23", "WorkstationName": "KALI", "FailureReason": "Unknown user name or bad password", "Count": 5}
+    },
+    {
+      "id": "EP-0002",
+      "time": "2026-12-08T03:11:58Z",
+      "host": "WS-0421",
+      "user": "CORP\\jdoe",
+      "logsource": {"service": "security", "product": "windows"},
+      "technique": "T1078",
+      "malicious": true,
+      "source_ref": "Windows Security 4624 (successful network logon)",
+      "fields": {"EventID": 4624, "TargetUserName": "jdoe", "LogonType": 3, "IpAddress": "198.51.100.23"}
+    },
+    {
+      "id": "EP-0003",
+      "time": "2026-12-08T03:12:44Z",
+      "host": "WS-0421",
+      "user": "CORP\\jdoe",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": "T1021.002",
+      "malicious": true,
+      "source_ref": "Atomic Red Team T1569.002 / T1021.002 (PsExec remote execution)",
+      "fields": {"Image": "C:\\Tools\\PsExec.exe", "OriginalFileName": "psexec.c", "ParentImage": "C:\\Windows\\System32\\cmd.exe", "CommandLine": "PsExec.exe \\\\WS-0421 -accepteula -s cmd.exe", "User": "CORP\\jdoe"}
+    },
+    {
+      "id": "EP-0004",
+      "time": "2026-12-08T03:13:05Z",
+      "host": "WS-0421",
+      "user": "NT AUTHORITY\\SYSTEM",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": "T1569.002",
+      "malicious": true,
+      "source_ref": "Atomic Red Team T1569.002 (Execute a Command as a Service)",
+      "fields": {"Image": "C:\\Windows\\System32\\sc.exe", "OriginalFileName": "sc.exe", "ParentImage": "C:\\Windows\\PSEXESVC.exe", "CommandLine": "sc.exe create ARTService binPath= \"%COMSPEC% /c powershell.exe -nop -w hidden -command New-Item -ItemType File C:\\art-marker.txt\"", "User": "NT AUTHORITY\\SYSTEM"}
+    },
+    {
+      "id": "EP-0005",
+      "time": "2026-12-08T03:13:30Z",
+      "host": "WS-0421",
+      "user": "CORP\\jdoe",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": "T1059.001",
+      "malicious": true,
+      "source_ref": "Atomic Red Team T1059.001 (encoded PowerShell)",
+      "fields": {"Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "OriginalFileName": "PowerShell.EXE", "ParentImage": "C:\\Windows\\System32\\cmd.exe", "CommandLine": "powershell.exe -nop -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAIABOAGUAdAAuAFcAZQBiAEMAbABpAGUAbgB0ACkA", "User": "CORP\\jdoe"}
+    },
+    {
+      "id": "EP-0006",
+      "time": "2026-12-08T03:14:02Z",
+      "host": "WS-0421",
+      "user": "CORP\\jdoe",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": "T1087.002",
+      "malicious": true,
+      "source_ref": "Atomic Red Team T1087.002 (Enumerate Domain Admins)",
+      "fields": {"Image": "C:\\Windows\\System32\\net.exe", "OriginalFileName": "net.exe", "ParentImage": "C:\\Windows\\System32\\cmd.exe", "CommandLine": "net group \"Domain Admins\" /domain", "User": "CORP\\jdoe"}
+    },
+    {
+      "id": "EP-0007",
+      "time": "2026-12-08T03:16:20Z",
+      "host": "WS-0421",
+      "user": "CORP\\jdoe",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": "T1003.001",
+      "malicious": true,
+      "source_ref": "Atomic Red Team T1003.001 / Caldera stockpile (ProcDump LSASS)",
+      "fields": {"Image": "C:\\Tools\\procdump64.exe", "OriginalFileName": "procdump", "ParentImage": "C:\\Windows\\System32\\cmd.exe", "CommandLine": "procdump64.exe -accepteula -ma lsass.exe lsass.dmp", "User": "CORP\\jdoe"}
+    },
+    {
+      "id": "EP-0008",
+      "time": "2026-12-08T03:20:10Z",
+      "host": "DC-01",
+      "user": "CORP\\jdoe",
+      "logsource": {"service": "security", "product": "windows"},
+      "technique": "T1003.006",
+      "malicious": true,
+      "source_ref": "Atomic Red Team T1003.006 (DCSync); Windows Security 5136",
+      "fields": {"EventID": 5136, "AttributeLDAPDisplayName": "ntSecurityDescriptor", "AttributeValue": "O:BAG:BAD:(OA;;CR;1131f6ad-9c07-11d1-f79f-00c04fc2dcd2;;S-1-5-21-1111111111-2222222222-3333333333-1104)", "ObjectClass": "domainDNS", "SubjectUserName": "jdoe"}
+    },
+    {
+      "id": "EP-0009",
+      "time": "2026-12-08T01:00:03Z",
+      "host": "SRV-DB-01",
+      "user": "CORP\\svc_backup",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": "T1053.005",
+      "malicious": false,
+      "source_ref": "Benign scheduled-task creation covered by change CHG-4471",
+      "fields": {"Image": "C:\\Windows\\System32\\schtasks.exe", "OriginalFileName": "schtasks.exe", "ParentImage": "C:\\Windows\\System32\\cmd.exe", "CommandLine": "schtasks.exe /create /tn \\Backups\\NightlyExport /tr \"C:\\Backups\\export.exe\" /sc daily /st 01:00 /ru svc_backup", "User": "CORP\\svc_backup"}
+    },
+    {
+      "id": "EP-0010",
+      "time": "2026-12-08T01:00:04Z",
+      "host": "SRV-DB-01",
+      "user": "CORP\\svc_backup",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": null,
+      "malicious": false,
+      "source_ref": "Benign backup export",
+      "fields": {"Image": "C:\\Backups\\export.exe", "OriginalFileName": "export.exe", "ParentImage": "C:\\Windows\\System32\\svchost.exe", "CommandLine": "export.exe --target \\\\backup01\\nightly", "User": "CORP\\svc_backup"}
+    },
+    {
+      "id": "EP-0011",
+      "time": "2026-12-08T02:30:00Z",
+      "host": "WS-0117",
+      "user": "CORP\\helpdesk",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": null,
+      "malicious": false,
+      "source_ref": "Benign Group Policy logon script (routine PowerShell)",
+      "fields": {"Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "OriginalFileName": "PowerShell.EXE", "ParentImage": "C:\\Windows\\System32\\gpscript.exe", "CommandLine": "powershell.exe -ExecutionPolicy Bypass -File \\\\corp\\netlogon\\inventory.ps1", "User": "CORP\\helpdesk"}
+    },
+    {
+      "id": "EP-0012",
+      "time": "2026-12-08T02:35:00Z",
+      "host": "SRV-APP-07",
+      "user": "CORP\\svc_sccm",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": null,
+      "malicious": false,
+      "source_ref": "Benign SCCM compliance script",
+      "fields": {"Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "OriginalFileName": "PowerShell.EXE", "ParentImage": "C:\\Windows\\CCM\\CcmExec.exe", "CommandLine": "powershell.exe -NoProfile -File C:\\Windows\\CCM\\compliance.ps1", "User": "CORP\\svc_sccm"}
+    },
+    {
+      "id": "EP-0013",
+      "time": "2026-12-08T02:40:00Z",
+      "host": "SRV-APP-07",
+      "user": "CORP\\svc_azure",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": null,
+      "malicious": false,
+      "source_ref": "Benign Azure Guest Configuration (encoded command from a trusted parent)",
+      "fields": {"Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "OriginalFileName": "PowerShell.EXE", "ParentImage": "C:\\Packages\\Plugins\\Microsoft.GuestConfiguration.ConfigurationforWindows\\1.0\\gc_worker.exe", "CommandLine": "powershell.exe -enc UwBlAHQALQBMAG8AYwBhAHQAaQBvAG4AIABDADoAXAA=", "User": "CORP\\svc_azure"}
+    },
+    {
+      "id": "EP-0014",
+      "time": "2026-12-08T02:41:00Z",
+      "host": "WS-0117",
+      "user": "CORP\\asmith",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": null,
+      "malicious": false,
+      "source_ref": "Benign PowerShell using -Encoding (not an encoded command)",
+      "fields": {"Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "OriginalFileName": "PowerShell.EXE", "ParentImage": "C:\\Windows\\explorer.exe", "CommandLine": "powershell.exe -Command Get-Content .\\notes.txt -Encoding UTF8", "User": "CORP\\asmith"}
+    },
+    {
+      "id": "EP-0015",
+      "time": "2026-12-08T02:45:00Z",
+      "host": "SRV-APP-07",
+      "user": "NT AUTHORITY\\SYSTEM",
+      "logsource": {"category": "process_creation", "product": "windows"},
+      "technique": null,
+      "malicious": false,
+      "source_ref": "Benign SYSTEM scheduled-task creation (filtered by the AUTHORI/AUTORI filter)",
+      "fields": {"Image": "C:\\Windows\\System32\\schtasks.exe", "OriginalFileName": "schtasks.exe", "ParentImage": "C:\\Windows\\System32\\svchost.exe", "CommandLine": "schtasks.exe /create /tn \\Microsoft\\Windows\\UpdateOrchestrator\\Refresh /tr update.exe /sc hourly /ru \"NT AUTHORITY\\SYSTEM\"", "User": "NT AUTHORITY\\SYSTEM"}
+    },
+    {
+      "id": "EP-0016",
+      "time": "2026-12-08T02:50:00Z",
+      "host": "DC-01",
+      "user": "NT AUTHORITY\\SYSTEM",
+      "logsource": {"service": "security", "product": "windows"},
+      "technique": null,
+      "malicious": false,
+      "source_ref": "Benign AD DNS object change (filtered by the dnsZone filter)",
+      "fields": {"EventID": 5136, "AttributeLDAPDisplayName": "ntSecurityDescriptor", "AttributeValue": "O:BAG:BAD:(A;;RPWP;;;S-1-5-21-1111111111-2222222222-3333333333-1105)", "ObjectClass": "dnsZone", "SubjectUserName": "SYSTEM"}
+    }
+  ]
+}
